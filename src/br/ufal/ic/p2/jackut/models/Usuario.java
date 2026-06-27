@@ -62,7 +62,7 @@ public class Usuario extends MembroRede {
         if (atributo.equals("senha")) return this.senha;
         return super.getAtributo(atributo);
     }
-    
+
 
     public boolean possuiAmigo(String amigoLogin) { return this.amigos.contains(amigoLogin); }
     public boolean possuiConviteDe(String amigoLogin) { return this.convitesEnviados.contains(amigoLogin); }
