@@ -2,141 +2,125 @@ package br.ufal.ic.p2.jackut.models;
 
 import br.ufal.ic.p2.jackut.exceptions.*;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
-/**
- * Representa uma entidade de Usuario na rede Jackut.
- * Centraliza os dados de perfil e gerencia as proprias regras de amizade e recados
- * (Padrão Information Expert).
- */
-public class Usuario {
+public class Usuario extends MembroRede {
     private String login;
     private String senha;
-    private String nome;
-    private Map<String, String> perfil;
     private List<String> amigos;
     private List<String> convitesEnviados;
     private List<String> recados;
+    private List<String> comunidades;
 
-    /**
-     * Construtor vazio obrigatorio para a desserializacao da API JavaBeans (XML).
-     */
+    private List<String> mensagens;
+    private List<String> idolos;
+    private List<String> fas;
+    private List<String> paqueras;
+    private List<String> inimigos;
+
     public Usuario() {
-        this.perfil = new HashMap<>();
-        this.amigos = new ArrayList<>();
-        this.convitesEnviados = new ArrayList<>();
-        this.recados = new ArrayList<>();
+        super();
+        inicializarListas();
     }
 
-    /**
-     * Construtor principal para criacao de um novo usuario.
-     * @param login O identificador unico do usuario.
-     * @param senha A senha de acesso.
-     * @param nome O nome de exibicao.
-     */
     public Usuario(String login, String senha, String nome) {
+        super();
         this.login = login;
         this.senha = senha;
         this.nome = nome;
-        this.perfil = new HashMap<>();
+        inicializarListas();
+    }
+
+    private void inicializarListas() {
         this.amigos = new ArrayList<>();
         this.convitesEnviados = new ArrayList<>();
         this.recados = new ArrayList<>();
+        this.comunidades = new ArrayList<>();
+        this.mensagens = new ArrayList<>();
+        this.idolos = new ArrayList<>();
+        this.fas = new ArrayList<>();
+        this.paqueras = new ArrayList<>();
+        this.inimigos = new ArrayList<>();
     }
 
-    /**
-     * Recupera um atributo especifico do usuario (base ou do perfil dinamico).
-     * @param atributo O nome do atributo.
-     * @return O valor do atributo correspondente.
-     * @throws AtributoNaoPreenchidoException Se o atributo nao existir no perfil.
-     */
+    @Override
     public String getAtributo(String atributo) throws AtributoNaoPreenchidoException {
-        if (atributo.equals("nome")) return this.nome;
         if (atributo.equals("login")) return this.login;
         if (atributo.equals("senha")) return this.senha;
-
-        if (perfil.containsKey(atributo)) {
-            return perfil.get(atributo);
-        }
-        throw new AtributoNaoPreenchidoException("Atributo não preenchido.");
+        return super.getAtributo(atributo);
     }
 
-    /**
-     * Adiciona ou atualiza um atributo no mapa de perfil do usuario.
-     * @param atributo O nome da caracteristica (ex: fumo, bebo, estilo).
-     * @param valor O valor da caracteristica.
-     */
-    public void editarPerfil(String atributo, String valor) {
-        this.perfil.put(atributo, valor);
+    public boolean possuiAmigo(String amigoLogin) { return this.amigos.contains(amigoLogin); }
+    public boolean possuiConviteDe(String amigoLogin) { return this.convitesEnviados.contains(amigoLogin); }
+    public void confirmarAmizade(String amigoLogin) {
+        this.convitesEnviados.remove(amigoLogin);
+        this.amigos.add(amigoLogin);
+    }
+    public void registrarConvite(String amigoLogin) { this.convitesEnviados.add(amigoLogin); }
+    public String formatarAmigos() { return "{" + String.join(",", this.amigos) + "}"; }
+
+    public void registrarComunidade(String nomeComunidade) { this.comunidades.add(nomeComunidade); }
+    public String formatarComunidades() { return "{" + String.join(",", this.comunidades) + "}"; }
+
+    public void receberRecado(String remetenteLogin, String recado) {
+        this.recados.add(remetenteLogin + "|||" + recado);
     }
 
-    /**
-     * Processa a logica de envio ou aceitacao de convites de amizade.
-     * Se o alvo ja enviou um convite, a amizade eh mutua e confirmada.
-     * @param amigo O objeto Usuario alvo do convite.
-     * @throws AmizadeInvalidaException Se violar regras (auto-convite, ja ser amigo).
-     */
-    public void convidarAmigo(Usuario amigo) throws AmizadeInvalidaException {
-        if (this.login.equals(amigo.getLogin())) {
-            throw new AmizadeInvalidaException("Usuário não pode adicionar a si mesmo como amigo.");
-        }
-        if (this.amigos.contains(amigo.getLogin())) {
-            throw new AmizadeInvalidaException("Usuário já está adicionado como amigo.");
-        }
-        if (this.convitesEnviados.contains(amigo.getLogin())) {
-            throw new AmizadeInvalidaException("Usuário já está adicionado como amigo, esperando aceitação do convite.");
-        }
-
-        // Verifica se existe um convite pendente vindo da outra parte
-        if (amigo.getConvitesEnviados().contains(this.login)) {
-            amigo.getConvitesEnviados().remove(this.login);
-            this.amigos.add(amigo.getLogin());
-            amigo.getAmigos().add(this.login);
-        } else {
-            this.convitesEnviados.add(amigo.getLogin());
-        }
-    }
-
-    /**
-     * Adiciona uma nova mensagem na fila de recados do usuario.
-     * @param recado O texto da mensagem recebida.
-     */
-    public void receberRecado(String recado) {
-        this.recados.add(recado);
-    }
-
-    /**
-     * Le e remove a mensagem mais antiga (primeira da fila) dos recados.
-     * @return O conteudo da mensagem.
-     * @throws RecadoInvalidoException Se nao houver mensagens na fila.
-     */
     public String lerPrimeiroRecado() throws RecadoInvalidoException {
-        if (this.recados.isEmpty()) {
-            throw new RecadoInvalidoException("Não há recados.");
-        }
-        return this.recados.remove(0);
+        if (this.recados.isEmpty()) throw new RecadoInvalidoException("Não há recados.");
+        String raw = this.recados.remove(0);
+        return raw.contains("|||") ? raw.substring(raw.indexOf("|||") + 3) : raw;
     }
+
+    public void receberMensagem(String remetenteLogin, String mensagem) {
+        this.mensagens.add(remetenteLogin + "|||" + mensagem);
+    }
+
+    public String lerPrimeiraMensagem() throws MensagemInvalidaException {
+        if (this.mensagens.isEmpty()) throw new MensagemInvalidaException("Não há mensagens.");
+        String raw = this.mensagens.remove(0);
+        return raw.contains("|||") ? raw.substring(raw.indexOf("|||") + 3) : raw;
+    }
+
+    public void limparRastrosDe(String loginRemovido, java.util.List<String> comunidadesApagadas) {
+        this.amigos.remove(loginRemovido);
+        this.convitesEnviados.remove(loginRemovido);
+        this.idolos.remove(loginRemovido);
+        this.fas.remove(loginRemovido);
+        this.paqueras.remove(loginRemovido);
+        this.inimigos.remove(loginRemovido);
+
+        if (comunidadesApagadas != null && !comunidadesApagadas.isEmpty()) {
+            this.comunidades.removeAll(comunidadesApagadas);
+        }
+
+        this.recados.removeIf(r -> r.startsWith(loginRemovido + "|||"));
+        this.mensagens.removeIf(m -> m.startsWith(loginRemovido + "|||"));
+    }
+
+    public String formatarFas() { return "{" + String.join(",", fas) + "}"; }
+    public String formatarPaqueras() { return "{" + String.join(",", paqueras) + "}"; }
 
     public String getLogin() { return login; }
     public void setLogin(String login) { this.login = login; }
-
     public String getSenha() { return senha; }
     public void setSenha(String senha) { this.senha = senha; }
-
-    public String getNome() { return nome; }
-    public void setNome(String nome) { this.nome = nome; }
-
-    public Map<String, String> getPerfil() { return perfil; }
-    public void setPerfil(Map<String, String> perfil) { this.perfil = perfil; }
-
     public List<String> getAmigos() { return amigos; }
     public void setAmigos(List<String> amigos) { this.amigos = amigos; }
-
     public List<String> getConvitesEnviados() { return convitesEnviados; }
-    public void setConvitesEnviados(List<String> convitesEnviados) { this.convitesEnviados = convitesEnviados; }
-
+    public void setConvitesEnviados(List<String> c) { this.convitesEnviados = c; }
     public List<String> getRecados() { return recados; }
     public void setRecados(List<String> recados) { this.recados = recados; }
+    public List<String> getComunidades() { return comunidades; }
+    public void setComunidades(List<String> c) { this.comunidades = c; }
+    public List<String> getMensagens() { return mensagens; }
+    public void setMensagens(List<String> mensagens) { this.mensagens = mensagens; }
+    public List<String> getIdolos() { return idolos; }
+    public void setIdolos(List<String> idolos) { this.idolos = idolos; }
+    public List<String> getFas() { return fas; }
+    public void setFas(List<String> fas) { this.fas = fas; }
+    public List<String> getPaqueras() { return paqueras; }
+    public void setPaqueras(List<String> paqueras) { this.paqueras = paqueras; }
+    public List<String> getInimigos() { return inimigos; }
+    public void setInimigos(List<String> inimigos) { this.inimigos = inimigos; }
 }
